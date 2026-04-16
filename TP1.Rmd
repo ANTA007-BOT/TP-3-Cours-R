@@ -1,0 +1,353 @@
+---
+title: "TP n°1 de R"
+author: "Anta Ndao"
+date: "`r format(Sys.Date(), '%d %B %Y')`"
+output: 
+  pdf_document:
+    latex_engine: xelatex
+---
+
+# Travail Pratique n°1
+
+## Exercice 1 : Typage implicite, coercition et ambigüités
+
+```{r enonce, include=TRUE}
+x <- c(1,2,3)
+y <- c(TRUE, FALSE, TRUE)
+z <- c("4","5","6")
+w <- list(1,"2",TRUE)
+```
+
+### 1. Déterminons, sans exécuter le code, le type et le mode de chaque objet :
+
+x est un vecteur rée; de mode \textit{numeric} car il est formé de nombres entiers. y est un vecteur logique de mode \textit{logical} car il est formé de variables booléennes z est un vecteur texte de mode \textit{character} car même s'il contient des nombres entiers, ces nombres sont considérés comme des caractères par R à cause des quotes. w est une liste de mode \textit{list} car il a été défini avec la classe list qui définit les objets de type liste.
+
+### 2. Analysons précisément le résultat des expressions suivantes :
+
+```{r operation1, include=TRUE}
+x + y
+```
+
+Ici, x est de mode numeric et y de mode logical. Pour rendre l'opération possible, R va convertir implicitement TRUE en 1 et FALSE en 0. Ce qui fait que finalement l'opération ci-dessus n'est qu'une somme de deux vecteurs entiers.
+
+```{r operation2, include=TRUE, error=TRUE}
+x + z 
+```
+
+Ici, cette expression sort une erreur car z est de mode character. Même si en soi les éléments qui sont dans le vecteur z sont des nombres, R les stocke comme des chaînes de caractère de qui rend impossible l'opération ci-dessus.
+
+```{r operation3, include=TRUE, error=TRUE}
+as.numeric(z) + x
+```
+
+Ici, la fonction as.numeric() va permettre convertir le vecteur z en numeric. Comme les éléments qui se trouvent entre les quotes dans le vecteur z sont des nombres, la conversion est alors possible et va effectivement sortir des nombres. Ainsi, cette opération n'est qu'une somme de deux vecteurs entiers.
+
+```{r operation4, include=TRUE, error=TRUE}
+unlist(w) + x
+```
+
+La commande unlist() va permettre de convertir w en liste. Mais vue que dans le nouveau vecteur il y a élément de type character, le type de unlist(w) va être character, ce qui rend impossible la somme avec x qui est de type vecteur entier.
+
+### 3. Identifions tous les cas dans lesquels R effectue une coercition implicite
+
+R effectue une coercition implicite uniquement dans les cas suivants :
+
+```{r, include=TRUE, error=TRUE}
+x + y
+unlist(w) + x
+```
+
+#### Cas 1
+
+```{r, include=TRUE, error=TRUE}
+x + y
+```
+
+Ici, R va implicitement convertir le vecteur logique y en vecteur réel. Soit y va passer de (TRUE, FALSE, TRUE) à (1, 0, 1). A partir de ce nouveau vecteur, R va faire une addition avec x qui est déjà un vecteur entier.
+
+#### Cas 2
+
+```{r, include=TRUE, error=TRUE}
+unlist(w) + x
+```
+
+Ici, après la conversion de w en vecteur, étant donné que w est un mélange d'entier, de charactère et de booléen, R va convertir le booléen en entier. Donc ici w devient (1, "2", 1). Mais comme la présence de l'élément "2" fait que prend le type character, la somme entre x et w devient impossible. C'est pour cela que cette opération de donne une erreur.
+
+#### Dans les autres cas où il n'y a pas de coercition implicite :
+
+```{r, include=TRUE, error=TRUE}
+x + z
+```
+
+R ne peut pas convertir sans qu'on le lui demande z en numeric pour effectuer l'opération car z contient des chaînes de caractères. Même si à l'intérieur des chaînes de caractère il n' y a que des nombres, R ne prend pas cela en compte. Il faut convertir explicitement z en numeric pour pouvoir effectuer cette opération. Et pour cela il faut une coercition explicite.
+
+```{r, include=TRUE, error=TRUE}
+as.numeric(z) + x
+```
+
+Dans ces deux cas, la conversion a été forcée. Il s'agit d'une coercition explicite.
+
+### 4. Précisons, pour chaque cas, le type cible et la logique de conversion mobilisée.
+
+#### Cas 1
+
+```{r, include=TRUE, error=TRUE}
+x + y
+```
+
+Ici, c'est y qui est converti. Le type cible est integer. Pour la logique de conversion, FALSE va devenir 0 et TRUE va devenir 1.
+
+#### Cas 2
+
+```{r, include=TRUE, error=TRUE}
+unlist(w) + x
+```
+
+Ici, c'est w qui est converti. Le type cible est integer. Pour la logique de conversion, comme w = (1, "2", TRUE) après sa conversion en vecteur, R transforme TRUE en 1 et w devient implicitement (1, "2", 1).
+
+### 5. Discutons rigoureusement les conséquences de l’instruction suivante :
+
+```{r, include=TRUE, error=TRUE}
+as.numeric(c("10", "A", "20"))
+```
+
+Cette instruction cherche à convertir le vecteur ("10", "A", "20") en numeric. Comme le vecteur contient des caractères qui sont en réalité des chiffres, R va convertir ces caractères en nombres. Mais comme il y a l'élément "A" qui n'est pas un nombre mais une lettre, R ne peut pas le convertir. Il va donc renvoyer à la place du "A" un objet de type NA.
+
+### 6. Proposons une méthode robuste permettant de détecter automatiquement les conversions problématiques dans un vecteur.
+
+```{r, include=TRUE}
+#Créons une fonction qui va détecter les conversions problématiques :
+pr_detect <- function(vecteur) {
+  nb_na <- sum(is.na(vecteur))
+  if (nb_na > 0) {
+    cat("Le nombre de NA est : ", nb_na, "\n")
+    cat("Leur(s) position(s) est(sont) : ", which(is.na(vecteur)))
+  }
+}
+
+as.numeric(c("10", "A", "B"))
+pr_detect(as.numeric(c("10", "A", "B")))
+```
+
+## Exercice 2 : Structures hétérogènes et propagation des types
+
+```{r, include=TRUE, error=TRUE}
+A <- c(1, 2, 3)
+B <- c("a", "b", "c")
+C <- c(TRUE, FALSE, TRUE)
+D <- data.frame(A, B, C)
+D
+```
+
+### 1. Déterminons le type de chaque colonne de D
+
+```{r, include=TRUE}
+typeof(A)  #Type de A
+typeof(B) #Type de B
+typeof(C)  #Type de C
+```
+
+A est de type double, B de type character et C de type logical.
+
+### 2. Expliquons précisément pourquoi R accepte cette structure malgré l’hétérogénéité initiale.
+
+D est un dataframe. Il peut donc stocker des colonnes de types différents.
+
+### 3. Comparer le comportement de l’objet D avec celui obtenu après l’instruction suivante :
+
+```{r, include=TRUE, error=TRUE}
+as.matrix(D)
+```
+
+On remarque que l'objet qui est d'ailleurs une matrice obtenu après l'instruction précédente affiche tous les éléments initialement dans D comme des characters. Tandis que D fait bien la distinction entre les différents types de données qu'on lui a données.
+
+### 4. Déterminer le type final de la matrice obtenue et justifier formellement la réponse.
+
+```{r, include=TRUE, error=TRUE}
+typeof(as.matrix(x = D))
+```
+
+Le type de la matrice est character. En effet, une matrice ne peut stocker qu'un seul type de données. Mais comme ici on a mélangé plusieurs types différents, la matrice ne prend pour type que celui qui est en haut de la hiérarchie par rapport aux autres. Etant donné que la hiérarchie des types est : logical \< integer \< double \< complex \< character. Comme dans D il y avait les types double, character et logical, le type que D prend est alors character.
+
+### 5. Montrer en quoi cette transformation peut entraîner une perte d’information statistique dans un contexte d’analyse de données.
+
+En faisant cette transformation, tous les éléments du Dataframe D sont devenus des characters. Dans un contexte d'analyse de données, en faisant ce genre de transformations, on peut perdre des informations car si par exemple tous les éléments d'un dataframe sont finalement convertis en character, le traitement statistique devra changer ou peut ne pas être cohérent. Si par exemple dans le dataframe on avait une variable d'âge qui est une variable quantitative discrète, après la transformation, cette variable devient qualitative nominale. Dans ce cas, le calcul d'indicateurs tels que la moyenne ne sera pas possible.
+
+### 6. Proposer une stratégie permettant de préserver les types tout en rendant possibles certaines opérations de nature matricielle.
+
+On pourrait extraire les variables quantitatives et y effectuer les calculs matricielles.
+
+```{r, include=TRUE, error=TRUE}
+D[["A"]]
+```
+
+Avec le code ci-dessous, on a extrait le vecteur des valeurs prises par la seule colonne numérique.
+
+## Exercice 3 : Facteurs, encodage et biais d'interprétation
+
+### 1. Transformer niveau en facteur ordonné avec une hiérarchie pertinente
+
+```{r, include=TRUE, error=TRUE}
+niveau <- c("faible", "moyen", "élevé", "moyen", "faible") #On définit la variable niveau
+#On déclare une variable facteur
+niveau <- factor(niveau, levels = c("faible", "moyen", "élevé"), ordered = TRUE) 
+niveau #Affichage du facteur
+```
+
+### 2. Déterminer les valeurs numériques internes associées aux modalités.
+
+```{r, include=TRUE, error=TRUE}
+str(niveau)
+```
+
+Ici, la fonction str() permet d'afficher les caractéristiques de la variable facteur y compris son type, les niveaux ainsi que les valeurs numériques associées aux modalités. Ainsi, la modalité "faible" est associée à la valeur 1, la modalité "moyen" à la valeur 2 et la modalité "élevé" à la valeur 3.
+
+### 3. Expliquer pourquoi l’instruction suivante peut être dangereuse dans une analyse :
+
+```{r, include=TRUE, error=TRUE}
+as.numeric(niveau)
+```
+
+C'est dangereux car le vecteur niveau contient des chaînes de caractères. Comme le vecteur n'est pas un facteur et qu'il n'y a donc pas de valeur numérique interne associé à chaque élément, R ne peut pas convertir ces éléments en nombre. Ainsi, R va remplacer toutes les modalités qu'il ne peut pas convertir en NA qui sont en réalité des valeurs manquantes. Comme tous les élements du vecteur sont des character, ils vont tous être remplacés par des NA ce qui fait que le vecteur perd tout son sens.
+
+### 4. Proposer une méthode correcte pour obtenir une représentation numérique cohérente.
+
+On peut juste convertir les éléments du vecteur factor en numeric en remplaçant chaque élément par la valeur numérique interne à laquelle est associée.
+
+```{r, include=TRUE, error=TRUE}
+nivfactor <- niveau
+levels(nivfactor) <- c(1,2,3)
+nivfactor
+```
+
+### 5. Discutons la validité statistique de l'expression :
+
+```{r, include=TRUE, error=TRUE}
+mean(revenu[niveau == "élevé"])
+```
+
+On définit :
+
+```{r, include=TRUE, error=TRUE}
+revenu <- c(100, 200, 300, 250, 150)
+revenu[1]
+```
+
+Si on essaie d'interprêter cette expression, on dirait qu'on cherche à calculer la moyenne des revenus élevés.
+
+Mais statistiquement parlant, cette expression n'est pas valide. En effet, les vecteurs revenu et niveau sont deux objets tout à fait indépendant dans l'environnement de R.
+
+Le code :
+
+```{r, include=TRUE, error=TRUE}
+niveau == "élevé"
+```
+
+Permet retourne le vecteur logique indiquant la position de la modalité élevé dans le vecteur niveau.
+
+Maintenant, lorsqu'on fait :
+
+```{r, include=TRUE, error=TRUE}
+revenu[niveau == "élevé"]
+```
+
+R va retourner les éléments du vecteur revenu qui sont à la même position que la modalité "élevé" du vecteur niveau.
+
+Donc normalement, cette expression permet de calculer la moyenne des revenus qui occupent les mêmes positions que la modalité "élevé" dans le vecteur niveau.
+
+### 6. Identifions un biais potentiel si les niveaux du facteur sont mal ordonnés :
+
+Prenons l'exemple des niveaux d'études. Si on ordonne mal une variable portant sur les niveaux d'études en considérant que par exemple : secondaire -\> supérieur \> primaire, cela suppose que le niveau primaire est plus élevé que le niveau secondaire et le niveau supérieur en termes de parcours académique ce qui n'est pas du tout le cas. De plus, étant donné que l'étude primaire est obligatoire et gratuit dans de nombreux pays, en faisant les statistiques sur la scolarisation dans un pays donné, on pourrait trouver que 100% des enfants atteingnent et achèvent le niveau le plus élevé d'éducation sans pour autant qu'il n'achèvent obligatoirement les niveaux inférieurs d'éducation, ce qui est un grand biais.
+
+## TP4 : Construction d'un dataframe
+
+```{r, include=TRUE}
+ID = paste("E", 1:20, sep = "")
+gender = c("Masculin", "Masculin", "Masculin", "Féminin", "Masculin", "Féminin", 
+           "Féminin", "Feminin", "Masculin", "Féminin", "Féminin", "Masculin", NA, 
+           "Masculin", "Féminin", "Féminin", "Féminin", "Féminin", "Masculin", "Féminin")
+filiere1 = c("AS", NA, "ISE", "AS", "ISEP", "ISE", "ISEP", "ISEP", "ISEP", "AS", NA, 
+             "ISEP", "ISE", "ISE", "ISEP", "ISE", "AS", "AS", "ISEP", "ISEP")
+moy_s1 = c(15.8, 16.3, 13.9, NA, 17.3, 13.7, NA, 12.4, 16.0, 15.2, 18.6, NA, 
+           NA, 11.7, 14.9, 16, 15.4, NA, 19.1, 13.5)
+moy_s2 = c(16.4, 16.1, 14.5, 16.4, NA, 13.3, 12.7, 16.6, 15.9, NA, NA, 13.5, 
+           14.3, 13.2, 15.3, 15.8, 16.2, 17.9, 18.7, 13.3)
+statut1 = c("Boursier", "Non boursier", "Non boursier", "Boursier", "Non boursier", 
+            "Boursier", "Boursier", "Bousier", "Non boursier", "Non boursier", 
+            "Boursier", "Non boursier", NA, "Boursier", NA, "Non boursier", 
+            "Non boursier", NA, "Boursier", NA)
+region1 = c("Thiès", "Tambacounda", "Dakar", "Dakar", "Saint-Louis", "Thiès", 
+            "Dakar", NA, "Ziguinchor", "Dakar", "Dakar", "Matam", "Diourbel", 
+            "Thiès", "Dakar", "Diourbel", "Saint-Louis", NA, "Dakar", "Dakar")
+etudiants = data.frame(ID, sexe = factor(gender), 
+                       filiere = factor(filiere1), 
+                       moy_s1, moy_s2, 
+                       statut = factor(statut1), 
+                       region = factor(region1))
+etudiants
+```
+
+#### 2. Création d'una variable moyenne_annuelle :
+
+```{r, include=TRUE}
+etudiants["moyenne_annuelle"] = rowMeans(etudiants[, c("moy_s1", "moy_s2"),], na.rm = TRUE)
+etudiants[c("moy_s1", "moy_s2", "moyenne_annuelle")]
+```
+
+#### 3. Création de la variable qualitative : resultat
+
+```{r, include=TRUE}
+library(dplyr)
+etudiants[["resultat"]] <- case_when(
+  etudiants[["moyenne_annuelle"]] >= 12 ~ "Admis",
+  etudiants[["moyenne_annuelle"]] < 12 ~ "Ajourné"
+)
+etudiants[c("moyenne_annuelle", "resultat")]
+```
+
+#### 4. Examinons s'il est pertinent de transformer la variable filiere en facteur ordonné.
+
+Non, il n'est pas pertinent de transformer la variable filiere en facteur ordonné. En effet, transformer cette variable en facteur ordonné reviendrait à dire qu'il existe un ordre prédéfini entre les différentes modalités alors que ce n'est pas totalement vrai. Peut-être qu'il peut exister un ordre entre AS et ISE car les deux diplômes n'ont pas le même poids dans le milieu professionnel. Mais on ne peut pas dire qu'il existe un ordre entre ISEP et ISE. Et en plus, il n'y a pas d'ordre prédéfini entre les 3 modalités globalement.
+
+#### 5.  Vérifions la structure complète du dataframe
+
+```{r, include=TRUE}
+View(etudiants)   #Pour visualiser l'ensemble des données
+str(etudiants)
+```
+
+Il y a beaucoup de valeurs manquantes dans le dataframe. Il n'y a que les variables de moyenne qui sont des variables numériques, le reste est constitué de facteurs et de variables character.
+
+Dans l'ensemble, les données sont cohérentes. Les principales anomalies se trouvent au niveau des valeurs manquantes.
+
+#### 6. Implémentation d'un contrôle automatique permettant de détecter les anomalies :
+
+```{r, include=TRUE}
+#Pour détecter les incohérences de type :
+sapply(etudiants, class)
+```
+
+Il n'y a pas d'incohérence de type
+
+```{r, include=TRUE}
+#Pour détecter les valeurs aberrantes :
+etudiants[(etudiants[["moyenne_annuelle"]] < 0) |
+          (etudiants[["moyenne_annuelle"]] > 20) |
+          (etudiants[["moy_s1"]] < 0) | 
+          (etudiants[["moy_s1"]] > 20) | 
+          (etudiants[["moy_s2"]] < 0) | 
+          (etudiants[["moy_s2"]] > 20), ]
+```
+
+Il n'y a pas de valeurs aberrantes.
+
+```{r, include=TRUE}
+#Pour détecter le nombre de valeurs manquantes
+colSums(is.na(etudiants))
+```
+
+#### 7. Discutons des implications des choix de typage sur 
+
+-   Une régression linéaire : Il est possible de faire une régression linéaire avec ce dataframe grâce aux variables moy_s1, moy_s2 et moyenne_annuelle. En effet, on pourrait essayer d'expliquer la moyenne annuelle par la moyenne dans chacun des semestres.
+
+-   Une analyse factorielle : C'est possible de faire une analyse factorielle avec les différentes variables quantitatives du dataframe. La variable moyenne_annuelle n'est qu'un résumé des variables moy_s1 et moy_s2. Quant aux variables qualitatives, elles sont toutes indépendantes. Un analyse factorielle sur elles serait assez compliquée.
